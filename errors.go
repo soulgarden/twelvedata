@@ -509,7 +509,6 @@ func classifyDomainError(apiError *response.Error, cause error) error {
 
 	message := strings.ToLower(apiError.Message)
 
-	// Check for symbol not found errors
 	if strings.Contains(message, "not found:") && strings.Contains(message, "**") ||
 		strings.Contains(message, "with specified criteria not found") && strings.Contains(message, "**") {
 		symbol := extractSymbolFromMessage(apiError.Message)
@@ -521,7 +520,6 @@ func classifyDomainError(apiError *response.Error, cause error) error {
 		}
 	}
 
-	// Check for plan limitation errors (old format)
 	if strings.Contains(message, strings.ToLower(dictionary.IsNotAvailableWithYourPlanMsg)) {
 		feature := extractFeatureFromMessage(apiError.Message)
 
@@ -532,7 +530,6 @@ func classifyDomainError(apiError *response.Error, cause error) error {
 		}
 	}
 
-	// Check for plan limitation errors (new format: "is available exclusively with")
 	if strings.Contains(message, strings.ToLower(dictionary.IsAvailableExclusivelyMsg)) {
 		feature := extractFeatureFromExclusiveMessage(apiError.Message)
 
@@ -543,7 +540,6 @@ func classifyDomainError(apiError *response.Error, cause error) error {
 		}
 	}
 
-	// Check for demo API key limitation errors
 	if strings.Contains(message, strings.ToLower(dictionary.DemoAPIKeyLimitationMsg)) {
 		return &PlanLimitationError{
 			Feature: "demo API key",
@@ -552,7 +548,6 @@ func classifyDomainError(apiError *response.Error, cause error) error {
 		}
 	}
 
-	// Check for insufficient credits errors
 	if strings.Contains(message, strings.ToLower(dictionary.InsufficientCreditsMsg)) {
 		return &InsufficientCreditsError{
 			Message: apiError.Message,
@@ -560,7 +555,6 @@ func classifyDomainError(apiError *response.Error, cause error) error {
 		}
 	}
 
-	// Check for daily credit limit exhaustion (new pattern)
 	if strings.Contains(message, "you have run out of api credits") {
 		return &InsufficientCreditsError{
 			Message: apiError.Message,
@@ -568,7 +562,6 @@ func classifyDomainError(apiError *response.Error, cause error) error {
 		}
 	}
 
-	// Check for API key errors
 	if strings.Contains(message, strings.ToLower(dictionary.APIKeyInvalidMsg)) {
 		return &APIKeyError{
 			Type:    "invalid",
@@ -590,7 +583,6 @@ func classifyDomainError(apiError *response.Error, cause error) error {
 
 // extractSymbolFromMessage tries to extract the symbol name from error messages like "**AAPL** not found:".
 func extractSymbolFromMessage(message string) string {
-	// Look for pattern **SYMBOL**
 	start := strings.Index(message, "**")
 	if start == -1 {
 		return ""
@@ -608,7 +600,6 @@ func extractSymbolFromMessage(message string) string {
 
 // extractFeatureFromMessage tries to extract the feature name from plan limitation messages.
 func extractFeatureFromMessage(message string) string {
-	// Look for text before " is not available with your plan"
 	planMsg := strings.ToLower(dictionary.IsNotAvailableWithYourPlanMsg)
 
 	idx := strings.LastIndex(strings.ToLower(message), planMsg)
@@ -617,7 +608,6 @@ func extractFeatureFromMessage(message string) string {
 	}
 
 	feature := strings.TrimSpace(message[:idx])
-	// Remove common prefixes
 	feature = strings.TrimPrefix(feature, "The ")
 	feature = strings.TrimPrefix(feature, "This ")
 	feature = strings.TrimPrefix(feature, "Feature ")
@@ -635,9 +625,7 @@ func extractFeatureFromExclusiveMessage(message string) string {
 	}
 
 	feature := strings.TrimSpace(message[:idx])
-	// Remove leading slash if present
 	feature = strings.TrimPrefix(feature, "/")
-	// Replace underscores with spaces for readability
 	feature = strings.ReplaceAll(feature, "_", " ")
 
 	return feature

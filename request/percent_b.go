@@ -23,11 +23,10 @@ type GetPercentB struct {
 	DP                 *int    `schema:"dp,omitempty"`
 	Order              string  `schema:"order,omitempty"`
 	IncludeOHLC        bool    `schema:"include_ohlc,omitempty"`
-	// Timezone applies only to intraday intervals; daily, weekly, and monthly bars use exchange time.
-	Timezone      string `schema:"timezone,omitempty"`
-	Date          string `schema:"date,omitempty"`
-	StartDate     string `schema:"start_date,omitempty"`
-	EndDate       string `schema:"end_date,omitempty"`
-	PreviousClose bool   `schema:"previous_close,omitempty"`
-	Adjust        string `schema:"adjust,omitempty"`
+	Timezone           string  `schema:"timezone,omitempty"`
+	Date               string  `schema:"date,omitempty"`
+	StartDate          string  `schema:"start_date,omitempty"`
+	EndDate            string  `schema:"end_date,omitempty"`
+	PreviousClose      bool    `schema:"previous_close,omitempty"`
+	Adjust             string  `schema:"adjust,omitempty"`
 }

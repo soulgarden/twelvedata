@@ -63,10 +63,8 @@ func (c *HTTPCli) doRequest(method string, uri string, headers map[string]string
 
 		c.logger.Debug().Msg("retrying request after dial timeout")
 
-		// Reset response to ensure clean state for retry
 		resp.Reset()
 
-		// Record new start time for retry logging
 		retryStart := time.Now()
 
 		if err := c.transport.DoTimeout(req, resp, time.Duration(c.cfg.Timeout)*time.Second); err != nil {

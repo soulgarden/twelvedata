@@ -200,7 +200,6 @@ func (endpoint Endpoint[Request, Response, Credits, ErrorResponse]) Call(req Req
 	headers := buildHeaders(req, contentType)
 
 	if creds, innerErr = endpoint.httpCli.doRequest(method, uri.String(), headers, body, httpResp); innerErr != nil {
-		// Check if it's a network or timeout error
 		if isTimeoutError(innerErr) {
 			return resp, creds, NewError[Error](&TimeoutError{Message: innerErr.Error()}, nil)
 		}
@@ -281,9 +280,7 @@ func (e ErrImplError[Err]) Unwrap() error {
 	return e.inner
 }
 
-// Helper functions to identify error types.
 func isTimeoutError(err error) bool {
-	// Check for common timeout error patterns
 	errStr := err.Error()
 
 	return strings.Contains(errStr, "timeout") ||
@@ -292,7 +289,6 @@ func isTimeoutError(err error) bool {
 }
 
 func isNetworkError(err error) bool {
-	// Check for common network error patterns
 	errStr := err.Error()
 
 	return strings.Contains(errStr, "connection refused") ||

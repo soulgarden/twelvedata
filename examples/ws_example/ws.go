@@ -18,34 +18,27 @@ import (
 )
 
 func main() {
-	// Setup structured logging
 	logger := zerolog.New(os.Stdout).With().
 		Timestamp().
 		Logger()
 
-	// Load configuration
 	cfg := &twelvedata.Conf{
-		APIKey: "demo", // Set API key
+		APIKey: "demo",
 	}
 
 	if err := configor.New(&configor.Config{}).Load(cfg); err != nil {
 		logger.Fatal().Err(err).Msg("failed to load config")
 	}
 
-	// Create WebSocket client
 	wsCli := twelvedata.NewWS(cfg, &logger, nil)
 
-	// Create context for graceful shutdown
 	ctx, cancel := context.WithCancel(context.Background())
 
-	// Setup signal handling for graceful shutdown
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 
-	// WaitGroup to track consumer goroutines
 	var wg sync.WaitGroup
 
-	// Connect to WebSocket
 	if err := wsCli.Connect(ctx); err != nil {
 		logger.Fatal().Err(err).Msg("failed to connect to WebSocket")
 	}
@@ -170,17 +163,17 @@ func consumePriceEvents(ctx context.Context, wsCli *twelvedata.WS, wg *sync.Wait
 				timestamp = fmt.Sprintf("%d", event.Timestamp.Int64)
 			}
 
-			fmt.Printf("🔥 Price Event: %s @ $%s (%s) [%s]\n",
+			fmt.Printf("Price Event: %s @ $%s (%s) [%s]\n",
 				event.Symbol, price, event.Exchange, timestamp)
 
 			// Show additional fields for forex/crypto if available
 			if event.Bid.Valid || event.Ask.Valid {
-				fmt.Printf("   📊 Bid: %.4f, Ask: %.4f\n",
+				fmt.Printf("   Bid: %.4f, Ask: %.4f\n",
 					event.Bid.Float64, event.Ask.Float64)
 			}
 
 			if event.DayVolume.Valid {
-				fmt.Printf("   📈 Volume: %d\n", event.DayVolume.Int64)
+				fmt.Printf("   Volume: %d\n", event.DayVolume.Int64)
 			}
 		}
 	}
@@ -200,10 +193,10 @@ func consumeStatusEvents(ctx context.Context, wsCli *twelvedata.WS, wg *sync.Wai
 				logger.Debug().Msg("status events channel closed")
 				return
 			}
-			fmt.Printf("ℹ️  Status: %s\n", event.Status)
+			fmt.Printf("Status: %s\n", event.Status)
 
 			if len(event.Success) > 0 {
-				fmt.Printf("   ✅ Successfully subscribed to %d symbols:\n", len(event.Success))
+				fmt.Printf("   Successfully subscribed to %d symbols:\n", len(event.Success))
 				for _, success := range event.Success {
 					fmt.Printf("      - %s (%s, %s)\n",
 						success.Symbol, success.Exchange, success.Type)
@@ -211,7 +204,7 @@ func consumeStatusEvents(ctx context.Context, wsCli *twelvedata.WS, wg *sync.Wai
 			}
 
 			if len(event.Fails) > 0 {
-				fmt.Printf("   ❌ Failed to subscribe to %d symbols:\n", len(event.Fails))
+				fmt.Printf("   Failed to subscribe to %d symbols:\n", len(event.Fails))
 				for _, fail := range event.Fails {
 					fmt.Printf("      - %s: %s\n", fail.Symbol, fail.Message)
 				}
@@ -234,7 +227,7 @@ func consumeErrorEvents(ctx context.Context, wsCli *twelvedata.WS, wg *sync.Wait
 				logger.Debug().Msg("error events channel closed")
 				return
 			}
-			log.Printf("❌ Error Event: %s - %s\n", event.Code, event.Message)
+			log.Printf("Error Event: %s - %s\n", event.Code, event.Message)
 		}
 	}
 }
