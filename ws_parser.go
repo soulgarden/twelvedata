@@ -8,9 +8,7 @@ import (
 	"github.com/soulgarden/twelvedata/response"
 )
 
-// wsMessageParser provides optimized JSON parsing for WebSocket messages using union types.
-// This approach parses the entire message once and determines the event type, avoiding
-// the need for separate unmarshaling operations.
+// wsMessageParser decodes a message once into a union of all event types.
 type wsMessageParser struct {
 	union wsEventUnion
 }
@@ -20,7 +18,7 @@ type wsMessageParser struct {
 type wsEventUnion struct {
 	Event response.WSEventType `json:"event"`
 
-	// Price event fields (embedded inline for efficient parsing)
+	// Price event fields
 	Symbol        string      `json:"symbol,omitempty"`
 	Currency      string      `json:"currency,omitempty"`
 	Exchange      string      `json:"exchange,omitempty"`

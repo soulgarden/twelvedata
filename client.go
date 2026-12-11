@@ -1,5 +1,4 @@
-// Package twelvedata provides a Go client for the Twelve Data API, offering comprehensive access to
-// market data, reference data, fundamentals, and more.
+// Package twelvedata is a Go client for the Twelve Data REST and WebSocket APIs.
 package twelvedata
 
 import (

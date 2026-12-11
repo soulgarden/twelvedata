@@ -1,7 +1,6 @@
 package twelvedata
 
-// Conf holds the configuration settings for the Twelve Data API client,
-// including base URLs, API endpoints, authentication, and timeout settings.
+// Conf holds the client configuration.
 type Conf struct {
 	BaseURL   string `default:"https://api.twelvedata.com" json:"base_url"`
 	BaseWSURL string `default:"ws.twelvedata.com"          json:"base_ws_url"`
@@ -22,8 +21,7 @@ type Conf struct {
 	Timeout int    `default:"15"   json:"timeout"`
 }
 
-// CoreData contains URL configurations for market data endpoints including
-// time series data, quotes, prices, and end-of-day data.
+// CoreData holds market data endpoint paths.
 // nolint: lll
 type CoreData struct {
 	TimeSeriesURL      string `default:"/time_series"       json:"time_series_url"`
@@ -35,8 +33,7 @@ type CoreData struct {
 	MarketMoversURL string `default:"/market_movers/{market}" json:"market_movers_url"`
 }
 
-// ReferenceData contains URL configurations for reference data endpoints including
-// asset catalogs, discovery tools, market information, and supporting metadata.
+// ReferenceData holds reference data endpoint paths.
 // nolint: lll
 type ReferenceData struct {
 	// Asset Catalogs
@@ -65,8 +62,7 @@ type ReferenceData struct {
 	TechnicalIndicatorsURL string `default:"/technical_indicators" json:"technical_indicators_url"`
 }
 
-// Fundamentals contains URL configurations for fundamental data endpoints including
-// company profiles, press releases, financial statements, dividends, splits, and other corporate data.
+// Fundamentals holds fundamentals endpoint paths.
 // nolint: lll
 type Fundamentals struct {
 	LogoURL                        string `default:"/logo"                    json:"logo_url"`
@@ -91,14 +87,13 @@ type Fundamentals struct {
 	LastChangeURL                  string `default:"/last_change/{endpoint}"  json:"last_change_url"`
 }
 
-// Currencies contains URL configurations for currency-related endpoints including exchange rates and conversions.
+// Currencies holds currency endpoint paths.
 type Currencies struct {
 	ExchangeRateURL       string `default:"/exchange_rate"        json:"exchange_rate_url"`
 	CurrencyConversionURL string `default:"/currency_conversion"  json:"currency_conversion_url"`
 }
 
-// TechnicalIndicators contains URL configurations for technical indicator endpoints including
-// overlapping studies, momentum indicators, volume indicators, and volatility indicators.
+// TechnicalIndicators holds technical indicator endpoint paths.
 // nolint: lll
 type TechnicalIndicators struct {
 	// Overlap Studies
@@ -135,7 +130,7 @@ type TechnicalIndicators struct {
 	TRURL   string `default:"/trange" json:"trange_url"`
 }
 
-// ETFs contains URL configurations for ETF-related endpoints including directory, full data, and performance metrics.
+// ETFs holds ETF endpoint paths.
 // nolint: lll
 type ETFs struct {
 	ETFsDirectoryURL   string `default:"/etfs/list"              json:"etfs_directory_url"`
@@ -148,7 +143,7 @@ type ETFs struct {
 	ETFsTypesURL       string `default:"/etfs/type"              json:"etfs_types_url"`
 }
 
-// MutualFunds contains URL configurations for mutual fund-related endpoints including directory, performance, and ratings.
+// MutualFunds holds mutual fund endpoint paths.
 // nolint: lll
 type MutualFunds struct {
 	MutualFundsDirectoryURL      string `default:"/mutual_funds/list"               json:"mutual_funds_directory_url"`
@@ -164,7 +159,7 @@ type MutualFunds struct {
 	MutualFundsTypesURL          string `default:"/mutual_funds/type"               json:"mutual_funds_types_url"`
 }
 
-// Analysis contains URL configurations for analysis endpoints including earnings estimates, recommendations, and price targets.
+// Analysis holds analysis endpoint paths.
 // nolint: lll
 type Analysis struct {
 	EarningsEstimateURL         string `default:"/earnings_estimate"            json:"earnings_estimate_url"`
@@ -178,7 +173,7 @@ type Analysis struct {
 	AnalystRatingsUSEquitiesURL string `default:"/analyst_ratings/us_equities"  json:"analyst_ratings_us_equities_url"`
 }
 
-// Regulatory contains URL configurations for regulatory and compliance endpoints including filings and ownership data.
+// Regulatory holds regulatory endpoint paths.
 // nolint: lll
 type Regulatory struct {
 	EDGARFilingsURL         string `default:"/edgar_filings/archive"        json:"edgar_filings_url"`
@@ -190,13 +185,13 @@ type Regulatory struct {
 	SanctionedEntitiesURL   string `default:"/sanctions/{source}"  json:"sanctioned_entities_url"`
 }
 
-// Advanced contains URL configurations for advanced API endpoints such as usage tracking and batch operations.
+// Advanced holds usage and batch endpoint paths.
 type Advanced struct {
 	UsageURL   string `default:"/api_usage" json:"usage_url"`
 	BatchesURL string `default:"/batch"     json:"batches_url"`
 }
 
-// WebSocket contains URL configurations for WebSocket endpoints used for real-time data streaming.
+// WebSocket holds WebSocket endpoint paths.
 type WebSocket struct {
 	PriceURL string `default:"/v1/quotes/price" json:"ws_price_url"`
 }

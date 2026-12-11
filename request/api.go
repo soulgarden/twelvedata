@@ -1,4 +1,4 @@
-// Package request contains structures for API request parameters
+// Package request contains Twelve Data API request parameters.
 package request
 
 // APIKey represents the API key authentication structure.

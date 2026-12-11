@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"net/url"
 	"strings"
 	"sync"
@@ -21,25 +23,20 @@ import (
 	"github.com/soulgarden/twelvedata/response"
 )
 
-// WS represents a WebSocket client for real-time price data streaming from the Twelve Data API.
-// It supports comprehensive WebSocket functionality including subscription management,
-// heartbeat handling, and multiple event types with graceful shutdown.
+// WS is a WebSocket client for Twelve Data real-time prices.
 type WS struct {
 	url    *url.URL
 	dialer *websocket.Dialer
 	logger *zerolog.Logger
 
-	// Connection state
 	conn      *websocket.Conn
 	connMu    sync.RWMutex
 	connected atomic.Bool
 
-	// Generic event channels (owned by this struct)
 	priceEvents  *EventChannel[response.WSPriceEvent]
 	statusEvents *EventChannel[response.WSSubscribeStatusEvent]
 	errorEvents  *EventChannel[response.WSErrorEvent]
 
-	// Message parsing (optimized single-pass parser)
 	parser *wsMessageParser
 
 	g        *errgroup.Group
@@ -49,31 +46,26 @@ type WS struct {
 	closed   atomic.Bool
 }
 
-// NewWS creates a new WebSocket client instance configured for the Twelve Data API.
-// If dialer is nil, the default WebSocket dialer will be used.
-// The client uses generic event channels for type-safe event handling.
+// NewWS creates a WebSocket client. A nil dialer uses websocket.DefaultDialer.
 func NewWS(cfg *Conf, logger *zerolog.Logger, dialer *websocket.Dialer) *WS {
 	if dialer == nil {
 		dialer = websocket.DefaultDialer
 	}
-
 	//nolint: varnamelen
 	ws := &WS{
 		url: &url.URL{
 			Scheme:   "wss",
 			Host:     cfg.BaseWSURL,
 			Path:     cfg.WebSocket.PriceURL,
-			RawQuery: "apikey=" + cfg.APIKey,
+			RawQuery: url.Values{"apikey": {cfg.APIKey}}.Encode(),
 		},
 		dialer: dialer,
 		logger: logger,
 
-		// Initialize generic event channels
 		priceEvents:  NewEventChannel[response.WSPriceEvent](dictionary.EventsChSize),
 		statusEvents: NewEventChannel[response.WSSubscribeStatusEvent](dictionary.EventsChSize),
 		errorEvents:  NewEventChannel[response.WSErrorEvent](dictionary.EventsChSize),
 
-		// Initialize optimized message parser
 		parser: newWSMessageParser(),
 	}
 
@@ -81,7 +73,6 @@ func NewWS(cfg *Conf, logger *zerolog.Logger, dialer *websocket.Dialer) *WS {
 }
 
 // Connect establishes a WebSocket connection and starts message handling.
-// It uses errgroup for proper goroutine lifecycle management and graceful shutdown.
 func (ws *WS) Connect(ctx context.Context) error {
 	ws.connMu.Lock()
 	defer ws.connMu.Unlock()
@@ -91,34 +82,26 @@ func (ws *WS) Connect(ctx context.Context) error {
 	}
 
 	conn, resp, err := ws.dialer.DialContext(ctx, ws.url.String(), nil)
+	if resp != nil && resp.Body != nil {
+		defer func() {
+			if closeErr := resp.Body.Close(); closeErr != nil {
+				ws.logger.Warn().Err(closeErr).Msg("failed to close response body")
+			}
+		}()
+	}
 	if err != nil {
-		ws.logger.Err(err).Str("url", ws.url.String()).Msg("dial")
-
-		return &WSConnectionError{
-			URL:     ws.url.String(),
-			Message: "Failed to establish WebSocket connection",
-			Cause:   err,
-		}
+		return ws.handshakeError(resp, err)
 	}
 
 	ws.conn = conn
 	ws.connected.Store(true)
 
-	// Initialize shutdown mechanism
 	ws.shutdown = make(chan struct{})
 
-	// Setup errgroup with context for structured concurrency
 	ctx, cancel := context.WithCancel(ctx)
 	ws.cancel = cancel
 	ws.g, ws.ctx = errgroup.WithContext(ctx)
 
-	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			ws.logger.Warn().Err(err).Msg("failed to close response body")
-		}
-	}()
-
-	// Start goroutines with errgroup
 	ws.g.Go(func() error {
 		return ws.messageReader()
 	})
@@ -128,6 +111,29 @@ func (ws *WS) Connect(ctx context.Context) error {
 	})
 
 	return nil
+}
+
+func (ws *WS) handshakeError(resp *http.Response, err error) error {
+	uri := ws.url.String()
+	cause := err
+	logged := err
+	// A URL parse error quotes the URL, which carries the API key.
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		logged = urlErr.Err
+	}
+	diagnostic := ws.logger.Err(logged).Str("host", ws.url.Host).Str("path", ws.url.Path)
+	if resp != nil {
+		body, _ := io.ReadAll(resp.Body)
+		cause = NewHTTPError(resp.StatusCode, body, uri, nil, err)
+		diagnostic = diagnostic.Int("response code", resp.StatusCode)
+	}
+	diagnostic.Msg("WebSocket dial failed")
+	return &WSConnectionError{
+		URL:     uri,
+		Message: "Failed to establish WebSocket connection",
+		Cause:   cause,
+	}
 }
 
 // Subscribe subscribes to price events for the specified symbols.
@@ -170,43 +176,36 @@ func (ws *WS) SendHeartbeat() error {
 }
 
 // Close gracefully closes the WebSocket connection and stops all goroutines.
-// It follows Go best practices for clean shutdown with timeout and proper resource cleanup.
 func (ws *WS) Close() error {
-	// Atomic check-and-set to ensure Close is called only once
 	if !ws.closed.CompareAndSwap(false, true) {
-		return nil // Already closed
+		return nil
 	}
 
 	ws.logger.Debug().Msg("WebSocket closing initiated")
 
 	var closeErr error
 
-	// Step 1: Signal graceful shutdown to goroutines
 	if ws.shutdown != nil {
 		close(ws.shutdown)
 	}
 
-	// Step 2: Wait for goroutines to finish gracefully (with timeout)
 	if ws.g != nil {
 		done := make(chan error, 1)
 		go func() {
 			done <- ws.g.Wait()
 		}()
 
-		// Wait for graceful shutdown with timeout
 		select {
 		case err := <-done:
 			if err != nil && !errors.Is(err, context.Canceled) {
-				ws.logger.Err(err).Msg("goroutine error during graceful shutdown")
 				closeErr = err
+				ws.logger.Err(err).Msg("goroutine error during graceful shutdown")
 			}
 		case <-time.After(2 * time.Second):
-			// Timeout reached, force shutdown
 			ws.logger.Warn().Msg("timeout waiting for goroutines, forcing shutdown")
 			if ws.cancel != nil {
 				ws.cancel()
 			}
-			// Still wait a bit more for forced shutdown
 			select {
 			case <-done:
 			case <-time.After(1 * time.Second):
@@ -215,10 +214,8 @@ func (ws *WS) Close() error {
 		}
 	}
 
-	// Step 3: Close WebSocket connection
 	ws.connMu.Lock()
 	if ws.conn != nil {
-		// Send close frame with timeout
 		if err := ws.conn.SetWriteDeadline(time.Now().Add(time.Second)); err != nil {
 			ws.logger.Warn().Err(err).Msg("Failed to set write deadline")
 		}
@@ -230,7 +227,6 @@ func (ws *WS) Close() error {
 			ws.logger.Warn().Err(err).Msg("failed to send close message")
 		}
 
-		// Close the underlying connection
 		if err := ws.conn.Close(); err != nil && closeErr == nil {
 			closeErr = err
 		}
@@ -240,15 +236,11 @@ func (ws *WS) Close() error {
 	}
 	ws.connMu.Unlock()
 
-	// Step 4: Cancel context if not already cancelled
 	if ws.cancel != nil {
 		ws.cancel()
 	}
 
-	// Step 5: Close event channels to unblock consumers
-	// This ensures channels are closed even if messageReader never started
-	// or exited abnormally. EventChannel.Close() is idempotent (uses sync.Once)
-	// so it's safe to call even if messageReader's defer already closed them.
+	// messageReader also closes the channels, but it may not have started.
 	if ws.priceEvents != nil {
 		ws.priceEvents.Close()
 	}
@@ -287,10 +279,8 @@ func (ws *WS) Consume() <-chan response.WSPriceEvent {
 	return ws.priceEvents.Channel()
 }
 
-// messageReader handles incoming WebSocket messages and routes them to appropriate channels.
-// As the owner of the event channels, it's responsible for closing them on exit.
+// messageReader routes incoming messages to the event channels and closes them on exit.
 func (ws *WS) messageReader() error {
-	// As the channel owner, ensure channels are closed when we exit
 	defer func() {
 		// Handle panics from websocket library
 		if r := recover(); r != nil {
@@ -321,7 +311,6 @@ func (ws *WS) messageReader() error {
 			ws.logger.Debug().Msg("messageReader: graceful shutdown")
 			return nil
 		default:
-			// Check if connection is still valid
 			ws.connMu.RLock()
 			currentConn := ws.conn
 			ws.connMu.RUnlock()
@@ -331,50 +320,44 @@ func (ws *WS) messageReader() error {
 				return nil
 			}
 
-			// Set a read timeout to make reads non-blocking
+			// A short deadline lets the loop check for shutdown.
 			if err := conn.SetReadDeadline(time.Now().Add(100 * time.Millisecond)); err != nil {
 				ws.logger.Debug().Err(err).Msg("Failed to set read deadline")
 			}
 
-			// Protected read with panic recovery
 			var message []byte
 			var err error
 			func() {
 				defer func() {
 					if r := recover(); r != nil {
-						ws.logger.Debug().Interface("panic", r).Msg("messageReader: recovered from read panic")
 						err = fmt.Errorf("websocket read panic: %v", r)
+						ws.logger.Debug().Interface("panic", r).Msg("messageReader: recovered from read panic")
 					}
 				}()
 				_, message, err = conn.ReadMessage()
 			}()
 
 			if err != nil {
-				// Check if it's a timeout - continue reading
 				var netErr net.Error
 				if errors.As(err, &netErr) && netErr.Timeout() {
 					continue
 				}
 
-				// Check for normal closure
 				if websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway) {
 					ws.logger.Debug().Msg("messageReader: connection closed normally")
 					return nil
 				}
 
-				// Check for abnormal closure or other websocket errors
 				if websocket.IsUnexpectedCloseError(err) {
 					ws.logger.Debug().Msg("messageReader: connection closed unexpectedly")
 					return nil
 				}
 
-				// Check for generic websocket close errors
 				if websocket.IsCloseError(err) {
 					ws.logger.Debug().Msg("messageReader: websocket close error")
 					return nil
 				}
 
-				// Catch-all for websocket library errors (like repeated read)
 				errStr := err.Error()
 				if strings.Contains(errStr, "repeated read") ||
 					strings.Contains(errStr, "closed network connection") ||
@@ -383,7 +366,6 @@ func (ws *WS) messageReader() error {
 					return nil
 				}
 
-				// Real unexpected error - log and return
 				ws.logger.Err(err).Msg("read message error")
 				return fmt.Errorf("read message: %w", err)
 			}
@@ -394,27 +376,22 @@ func (ws *WS) messageReader() error {
 	}
 }
 
-// routeMessage parses incoming messages and routes them to appropriate event channels.
-// Uses optimized single-pass parsing to eliminate double JSON unmarshaling.
-// This reduces CPU usage and memory allocations compared to the previous implementation.
+// routeMessage parses a message and sends it to the matching event channel.
 func (ws *WS) routeMessage(message []byte) {
-	// Check if we're shutting down before parsing
 	select {
 	case <-ws.shutdown:
-		return // Don't process events during shutdown
+		return
 	case <-ws.ctx.Done():
-		return // Don't process events if context is cancelled
+		return
 	default:
 	}
 
-	// Step 1: Parse message in single pass (extracts both event type and all data)
 	eventType, err := ws.parser.parseMessage(message)
 	if err != nil {
 		ws.logger.Err(err).Bytes("message", message).Msg("failed to parse message")
 		return
 	}
 
-	// Step 2: Route to appropriate channel based on parsed event type
 	switch eventType {
 	case response.WSEventPrice:
 		priceEvent := ws.parser.getPriceEvent()
@@ -438,7 +415,6 @@ func (ws *WS) routeMessage(message []byte) {
 		ws.logger.Warn().Str("event", string(eventType)).Bytes("message", message).Msg("unknown event type")
 	}
 
-	// Step 3: Reset parser for reuse (clean up cached data)
 	ws.parser.reset()
 }
 

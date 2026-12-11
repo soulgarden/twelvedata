@@ -5,8 +5,7 @@ import (
 	"sync"
 )
 
-// EventChannel provides a generic, thread-safe event channel with graceful closing.
-// It follows Go best practices: the creator (owner) is responsible for closing the channel.
+// EventChannel is a thread-safe event channel that can be closed more than once.
 type EventChannel[T any] struct {
 	ch     chan T
 	closed chan struct{}
@@ -21,9 +20,7 @@ func NewEventChannel[T any](size int) *EventChannel[T] {
 	}
 }
 
-// Send attempts to send an event to the channel in a non-blocking way.
-// Returns true if the event was sent successfully, false otherwise.
-// This method respects context cancellation and channel closure.
+// Send sends an event without blocking and reports whether it was sent.
 func (ec *EventChannel[T]) Send(ctx context.Context, event T) bool {
 	select {
 	case <-ctx.Done():
@@ -38,19 +35,16 @@ func (ec *EventChannel[T]) Send(ctx context.Context, event T) bool {
 	}
 }
 
-// Channel returns a read-only channel for consuming events.
-// Consumers can range over this channel safely, as it will be closed
-// when the EventChannel is closed.
+// Channel returns the event channel. It is closed when the EventChannel is closed.
 func (ec *EventChannel[T]) Channel() <-chan T {
 	return ec.ch
 }
 
-// Close closes the event channel safely. Can be called multiple times.
-// This method should only be called by the channel owner.
+// Close closes the event channel. It can be called multiple times.
 func (ec *EventChannel[T]) Close() {
 	ec.once.Do(func() {
-		close(ec.closed) // Signal that we're closing
-		close(ec.ch)     // Close the actual channel (releases range loops)
+		close(ec.closed)
+		close(ec.ch)
 	})
 }
 

@@ -1,6 +1,4 @@
-// Package response contains all response structures for Twelve Data API endpoints.
-// These structures represent the JSON responses returned by various API calls
-// and are used throughout the client library for type-safe API interactions.
+// Package response contains Twelve Data API response types.
 package response
 
 // Access represents access level information for API resources.

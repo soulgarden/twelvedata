@@ -17,241 +17,241 @@ If you're upgrading from `v0.1.x`, see `MIGRATION.md`.
 
 ## Market data
 
-* Time series          ✅ **High demand**
-* Time series cross    ✅
-* Quote                ✅ **High demand**
-* Latest price         ✅ **High demand**
-* End of day price     ✅
-* Market movers        ✅ **High demand**
+* [x] Time series **High demand**
+* [x] Time series cross
+* [x] Quote **High demand**
+* [x] Latest price **High demand**
+* [x] End of day price
+* [x] Market movers **High demand**
 
 ## Reference Data
 
 ### Asset Catalogs
-* Stocks                ✅
-* Forex pairs           ✅
-* Cryptocurrency pairs  ✅
-* ETFs                  ✅
-* Funds                 ✅
-* Commodities           ✅
-* Fixed income          ✅
+* [x] Stocks
+* [x] Forex pairs
+* [x] Cryptocurrency pairs
+* [x] ETFs
+* [x] Funds
+* [x] Commodities
+* [x] Fixed income
 
 ### Discovery
-* Symbol search         ✅ **High demand**
-* Cross listings        ✅
-* Earliest timestamp    ✅
+* [x] Symbol search **High demand**
+* [x] Cross listings
+* [x] Earliest timestamp
 
 ### Markets
-* Exchanges                ✅ **High demand**
-* Exchanges schedule       ✅
-* Cryptocurrency exchanges ✅
-* Market state             ✅
+* [x] Exchanges **High demand**
+* [x] Exchanges schedule
+* [x] Cryptocurrency exchanges
+* [x] Market state
 
 ### Supporting Metadata
-* Countries             ✅
-* Instrument type       ✅
-* Technical indicators  ✅
+* [x] Countries
+* [x] Instrument type
+* [x] Technical indicators
 
 ## Fundamentals
 
-* Logo                  ✅
-* Profile               ✅ **Useful**
-* Dividends             ✅
-* Dividends calendar    ✅
-* Splits                ✅
-* Splits calendar       ✅
-* Earnings              ✅
-* Earnings calendar     ✅
-* IPO calendar          ✅
-* Statistics            ✅
-* Press releases        ✅ **New**
-* Income statement      ✅
-* Income statement consolidated ✅ **New**
-* Balance sheet         ✅
-* Balance sheet consolidated ✅ **New**
-* Cash flow             ✅
-* Cash flow consolidated ✅ **New**
-* Key executives        ✅ **Useful**
-* Market capitalization ✅ **New**
-* Last changes          ✅ **New**
+* [x] Logo
+* [x] Profile **Useful**
+* [x] Dividends
+* [x] Dividends calendar
+* [x] Splits
+* [x] Splits calendar
+* [x] Earnings
+* [x] Earnings calendar
+* [x] IPO calendar
+* [x] Statistics
+* [x] Press releases **New**
+* [x] Income statement
+* [x] Income statement consolidated **New**
+* [x] Balance sheet
+* [x] Balance sheet consolidated **New**
+* [x] Cash flow
+* [x] Cash flow consolidated **New**
+* [x] Key executives **Useful**
+* [x] Market capitalization **New**
+* [x] Last changes **New**
 
 ## Currencies
 
-* Exchange rate         ✅
-* Currency conversion   ✅ **Useful**
+* [x] Exchange rate
+* [x] Currency conversion **Useful**
 
 ## ETFs
 
-* ETFs directory        ✅ **Useful**
-* ETF full data         ✅ **High demand**
-* Summary               ✅
-* Performance           ✅ **High demand**
-* Risk                  ✅
-* Composition           ✅ **High demand**
-* ETFs families         ✅
-* ETFs types            ✅
+* [x] ETFs directory **Useful**
+* [x] ETF full data **High demand**
+* [x] Summary
+* [x] Performance **High demand**
+* [x] Risk
+* [x] Composition **High demand**
+* [x] ETFs families
+* [x] ETFs types
 
 ## Mutual Funds
 
-* MFs directory                  ✅ **Useful**
-* MF full data                   ✅ **High demand**
-* Summary                        ✅
-* Performance                    ✅ **High demand**
-* Risk                           ✅
-* Ratings                        ✅
-* Composition                    ✅ **High demand**
-* Purchase info                  ✅
-* Sustainability                 ✅
-* MFs families                   ✅
-* MFs types                      ✅
+* [x] MFs directory **Useful**
+* [x] MF full data **High demand**
+* [x] Summary
+* [x] Performance **High demand**
+* [x] Risk
+* [x] Ratings
+* [x] Composition **High demand**
+* [x] Purchase info
+* [x] Sustainability
+* [x] MFs families
+* [x] MFs types
 
 ## Technical Indicators
 
 ### Overlap Studies
-* Bollinger Bands                               ✅ **High demand**
-* Double Exponential Moving Average (DEMA)      ✅
-* Exponential Moving Average (EMA)              ✅ **High demand**
-* Hilbert Transform Instantaneous Trendline     ❌
-* Ichimoku Cloud                                ❌
-* Kaufman Adaptive Moving Average (KAMA)        ✅
-* Keltner Channel                               ❌
-* Moving Average                                ✅
-* MESA Adaptive Moving Average (MAMA)           ❌
-* McGinley Dynamic Indicator                    ❌
-* Midpoint                                      ❌
-* Midprice                                      ❌
-* Pivot Points High Low                         ❌
-* Parabolic Stop and Reverse (SAR)              ✅
-* Parabolic Stop and Reverse Extended (SAREXT)  ❌
-* Simple Moving Average (SMA)                   ✅ **High demand**
-* Triple Exponential Moving Average (T3MA)      ❌
-* Triple Exponential Moving Average (TEMA)      ✅
-* Triangular Moving Average                     ✅
-* Volume Weighted Average Price                 ✅
-* Weighted Moving Average                       ✅
+* [x] Bollinger Bands **High demand**
+* [x] Double Exponential Moving Average (DEMA)
+* [x] Exponential Moving Average (EMA) **High demand**
+* [ ] Hilbert Transform Instantaneous Trendline
+* [ ] Ichimoku Cloud
+* [x] Kaufman Adaptive Moving Average (KAMA)
+* [ ] Keltner Channel
+* [x] Moving Average
+* [ ] MESA Adaptive Moving Average (MAMA)
+* [ ] McGinley Dynamic Indicator
+* [ ] Midpoint
+* [ ] Midprice
+* [ ] Pivot Points High Low
+* [x] Parabolic Stop and Reverse (SAR)
+* [ ] Parabolic Stop and Reverse Extended (SAREXT)
+* [x] Simple Moving Average (SMA) **High demand**
+* [ ] Triple Exponential Moving Average (T3MA)
+* [x] Triple Exponential Moving Average (TEMA)
+* [x] Triangular Moving Average
+* [x] Volume Weighted Average Price
+* [x] Weighted Moving Average
 
 ### Momentum Indicators
-* Average Directional Index (ADX)               ✅ **High demand**
-* Average Directional Movement Index Rating     ❌
-* Absolute Price Oscillator                     ❌
-* Aroon Indicator                               ❌
-* Aroon Oscillator                              ❌
-* Balance of Power                              ❌
-* Commodity Channel Index                       ✅
-* Chande Momentum Oscillator                    ❌
-* Coppock Curve                                 ❌
-* Connors Relative Strength Index               ❌
-* Detrended Price Oscillator                    ❌
-* Directional Movement Index                    ❌
-* Know Sure Thing                               ❌
-* Moving Average Convergence Divergence (MACD)  ✅ **High demand**
-* MACD Slope                                    ❌
-* MACD Extension                                ❌
-* Money Flow Index                              ❌
-* Minus Directional Indicator                   ❌
-* Minus Directional Movement                    ❌
-* Momentum                                      ✅
-* Percent B                                     ✅ **High demand**
-* Plus Directional Indicator                    ❌
-* Plus Directional Movement                     ❌
-* Percentage Price Oscillator                   ❌
-* Rate of Change                                ✅
-* Rate of Change Percentage                     ❌
-* Rate of Change Ratio                          ❌
-* Rate of Change Ratio 100                      ❌
-* Relative Strength Index (RSI)                 ✅ **High demand**
-* Stochastic Oscillator                         ✅ **High demand**
-* Stochastic Fast                               ❌
-* Stochastic Relative Strength Index            ❌
-* Ultimate Oscillator                           ❌
-* Williams %R                                   ✅
+* [x] Average Directional Index (ADX) **High demand**
+* [ ] Average Directional Movement Index Rating
+* [ ] Absolute Price Oscillator
+* [ ] Aroon Indicator
+* [ ] Aroon Oscillator
+* [ ] Balance of Power
+* [x] Commodity Channel Index
+* [ ] Chande Momentum Oscillator
+* [ ] Coppock Curve
+* [ ] Connors Relative Strength Index
+* [ ] Detrended Price Oscillator
+* [ ] Directional Movement Index
+* [ ] Know Sure Thing
+* [x] Moving Average Convergence Divergence (MACD) **High demand**
+* [ ] MACD Slope
+* [ ] MACD Extension
+* [ ] Money Flow Index
+* [ ] Minus Directional Indicator
+* [ ] Minus Directional Movement
+* [x] Momentum
+* [x] Percent B **High demand**
+* [ ] Plus Directional Indicator
+* [ ] Plus Directional Movement
+* [ ] Percentage Price Oscillator
+* [x] Rate of Change
+* [ ] Rate of Change Percentage
+* [ ] Rate of Change Ratio
+* [ ] Rate of Change Ratio 100
+* [x] Relative Strength Index (RSI) **High demand**
+* [x] Stochastic Oscillator **High demand**
+* [ ] Stochastic Fast
+* [ ] Stochastic Relative Strength Index
+* [ ] Ultimate Oscillator
+* [x] Williams %R
 
 ### Volume Indicators
-* Accumulation/Distribution                     ✅
-* Accumulation/Distribution Oscillator          ❌
-* On Balance Volume                             ✅
-* Relative Volume                               ❌
+* [x] Accumulation/Distribution
+* [ ] Accumulation/Distribution Oscillator
+* [x] On Balance Volume
+* [ ] Relative Volume
 
 ### Volatility Indicators
-* Average True Range (ATR)                      ✅
-* Normalized Average True Range (NATR)          ✅
-* Supertrend                                    ❌
-* Supertrend Heikin Ashi candles                ❌
-* True Range                                    ✅
+* [x] Average True Range (ATR)
+* [x] Normalized Average True Range (NATR)
+* [ ] Supertrend
+* [ ] Supertrend Heikin Ashi candles
+* [x] True Range
 
 ### Price Transform
-* Addition                                      ❌
-* Average                                       ❌
-* Average Price                                 ❌
-* Ceiling                                       ❌
-* Division                                      ❌
-* Exponential                                   ❌
-* Floor                                         ❌
-* Heikinashi Candles                            ❌
-* High, Low, Close Average                      ❌
-* Natural Logarithm                             ❌
-* Base-10 Logarithm                             ❌
-* Median Price                                  ❌
-* Multiplication                                ❌
-* Square Root                                   ❌
-* Subtraction                                   ❌
-* Summation                                     ❌
-* Typical Price                                 ❌
-* Weighted Close Price                          ❌
+* [ ] Addition
+* [ ] Average
+* [ ] Average Price
+* [ ] Ceiling
+* [ ] Division
+* [ ] Exponential
+* [ ] Floor
+* [ ] Heikinashi Candles
+* [ ] High, Low, Close Average
+* [ ] Natural Logarithm
+* [ ] Base-10 Logarithm
+* [ ] Median Price
+* [ ] Multiplication
+* [ ] Square Root
+* [ ] Subtraction
+* [ ] Summation
+* [ ] Typical Price
+* [ ] Weighted Close Price
 
 ### Cycle Indicators
-* Hilbert Transform Dominant Cycle Period       ❌
-* Hilbert Transform Dominant Cycle Phase        ❌
-* Hilbert Transform Phasor Components           ❌
-* Hilbert Transform Sine Wave                   ❌
-* Hilbert Transform Trend vs Cycle Mode         ❌
+* [ ] Hilbert Transform Dominant Cycle Period
+* [ ] Hilbert Transform Dominant Cycle Phase
+* [ ] Hilbert Transform Phasor Components
+* [ ] Hilbert Transform Sine Wave
+* [ ] Hilbert Transform Trend vs Cycle Mode
 
 ### Statistic Functions
-* Beta Indicator                                ❌
-* Correlation                                   ❌
-* Linear Regression                             ❌
-* Linear Regression Angle                       ❌
-* Linear Regression Intercept                   ❌
-* Linear Regression Slope                       ❌
-* Maximum                                       ❌
-* Maximum Index                                 ❌
-* Minimum                                       ❌
-* Minimum Index                                 ❌
-* Minimum and Maximum                           ❌
-* Minimum and Maximum Index                     ❌
-* Standard Deviation                            ❌
-* Time Series Forecast                          ❌
-* Variance                                      ❌
+* [ ] Beta Indicator
+* [ ] Correlation
+* [ ] Linear Regression
+* [ ] Linear Regression Angle
+* [ ] Linear Regression Intercept
+* [ ] Linear Regression Slope
+* [ ] Maximum
+* [ ] Maximum Index
+* [ ] Minimum
+* [ ] Minimum Index
+* [ ] Minimum and Maximum
+* [ ] Minimum and Maximum Index
+* [ ] Standard Deviation
+* [ ] Time Series Forecast
+* [ ] Variance
 
 ## Analysis
 
-* Earnings estimate           ✅ **Useful**
-* Revenue estimate            ✅
-* EPS trend                   ✅
-* EPS revisions               ✅
-* Growth estimates            ✅
-* Recommendations             ✅ **High demand**
-* Price target                ✅ **High demand**
-* Analyst ratings snapshot    ✅
-* Analyst ratings US equities ✅
+* [x] Earnings estimate **Useful**
+* [x] Revenue estimate
+* [x] EPS trend
+* [x] EPS revisions
+* [x] Growth estimates
+* [x] Recommendations **High demand**
+* [x] Price target **High demand**
+* [x] Analyst ratings snapshot
+* [x] Analyst ratings US equities
 
 ## Regulatory
 
-* EDGAR filings         ✅
-* Insider transaction   ✅
-* Institutional holders ✅
-* Fund holders          ✅
-* Direct holders        ✅
-* Tax information       ✅
-* Sanctioned entities   ✅
+* [x] EDGAR filings
+* [x] Insider transaction
+* [x] Institutional holders
+* [x] Fund holders
+* [x] Direct holders
+* [x] Tax information
+* [x] Sanctioned entities
 
 ## Advanced
 
-* Batches      ✅ **Useful**
-* API usage    ✅
+* [x] Batches **Useful**
+* [x] API usage
 
 ## WebSocket
 
-* Real-time price ✅ **Useful**
+* [x] Real-time price **Useful**
 
 
 # Usage
