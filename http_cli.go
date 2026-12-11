@@ -7,8 +7,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/guregu/null/v6"
 	"github.com/rs/zerolog"
 	"github.com/soulgarden/twelvedata/dictionary"
+	"github.com/soulgarden/twelvedata/response"
 	"github.com/valyala/fasthttp"
 )
 
@@ -24,11 +26,11 @@ func NewHTTPCli(transport *fasthttp.Client, cfg *Conf, logger *zerolog.Logger) *
 	return &HTTPCli{transport: transport, cfg: cfg, logger: logger}
 }
 
-func (c *HTTPCli) makeRequest(uri string, resp *fasthttp.Response) (int64, int64, error) {
+func (c *HTTPCli) makeRequest(uri string, resp *fasthttp.Response) (response.Credits, error) {
 	return c.doRequest(http.MethodGet, uri, nil, nil, resp)
 }
 
-func (c *HTTPCli) doRequest(method string, uri string, headers map[string]string, body []byte, resp *fasthttp.Response) (int64, int64, error) {
+func (c *HTTPCli) doRequest(method string, uri string, headers map[string]string, body []byte, resp *fasthttp.Response) (response.Credits, error) {
 	req := fasthttp.AcquireRequest()
 
 	defer fasthttp.ReleaseRequest(req)
@@ -53,10 +55,10 @@ func (c *HTTPCli) doRequest(method string, uri string, headers map[string]string
 	start := time.Now()
 
 	if err := c.transport.DoTimeout(req, resp, time.Duration(c.cfg.Timeout)*time.Second); err != nil {
-		c.logRequest(req, resp, time.Since(start), err)
+		c.logRequest(req, resp.StatusCode(), time.Since(start), err)
 
 		if !errors.Is(err, fasthttp.ErrDialTimeout) {
-			return 0, 0, fmt.Errorf("http request: %w", err)
+			return nil, fmt.Errorf("http request: %w", err)
 		}
 
 		c.logger.Debug().Msg("retrying request after dial timeout")
@@ -68,73 +70,59 @@ func (c *HTTPCli) doRequest(method string, uri string, headers map[string]string
 		retryStart := time.Now()
 
 		if err := c.transport.DoTimeout(req, resp, time.Duration(c.cfg.Timeout)*time.Second); err != nil {
-			c.logRequest(req, resp, time.Since(retryStart), err)
-			return 0, 0, fmt.Errorf("http cli request: %w", err)
+			c.logRequest(req, resp.StatusCode(), time.Since(retryStart), err)
+			return nil, fmt.Errorf("http cli request: %w", err)
 		}
-
-		// Log successful retry
-		c.logRequest(req, resp, time.Since(retryStart), nil)
+		start = retryStart
 	}
 
-	statusCode := resp.StatusCode()
-	if statusCode != http.StatusOK {
-		httpErr := NewHTTPError(statusCode, resp.Body(), uri, nil, nil)
-		c.logRequest(req, resp, time.Since(start), httpErr)
-	} else {
-		c.logRequest(req, resp, time.Since(start), nil)
-	}
+	c.logRequest(req, resp.StatusCode(), time.Since(start), nil)
 
-	creditsLeft, creditsUsed, err := c.getCredits(resp)
+	return c.getCredits(resp), nil
+}
+
+func (c *HTTPCli) getCredits(resp *fasthttp.Response) response.Credits {
+	counts := response.CreditCounts{
+		Left: c.readCreditHeader(resp, dictionary.APICreditsLeft),
+		Used: c.readCreditHeader(resp, dictionary.APICreditsUsed),
+	}
+	if counts.Left.Valid && counts.Used.Valid {
+		return response.NewCreditsImpl(counts.Left.Int64, counts.Used.Int64)
+	}
+	return &counts
+}
+
+func (c *HTTPCli) readCreditHeader(resp *fasthttp.Response, name string) null.Int {
+	raw := resp.Header.Peek(name)
+	if len(raw) == 0 {
+		return null.Int{}
+	}
+	value, err := strconv.ParseInt(string(raw), 10, 64)
 	if err != nil {
-		c.logger.Err(err).Msg("get credits")
+		c.logger.Warn().Err(err).Str("header", name).Msg("invalid API credits header")
+		return null.Int{}
 	}
-
-	return creditsLeft, creditsUsed, nil
+	return null.IntFrom(value)
 }
 
-func (c *HTTPCli) getCredits(resp *fasthttp.Response) (creditsLeft int64, creditsUsed int64, err error) {
-	creditsLeftStr := string(resp.Header.Peek(dictionary.APICreditsLeft))
-
-	if creditsLeftStr != "" {
-		creditsLeft, err = strconv.ParseInt(creditsLeftStr, 10, 0)
-		if err != nil {
-			c.logger.Err(err).Str("val", creditsLeftStr).Msg("str to int")
-
-			return 0, 0, fmt.Errorf("str to int: %w", err)
-		}
-	}
-
-	creditsUsedStr := string(resp.Header.Peek(dictionary.APICreditsUsed))
-
-	if creditsUsedStr != "" {
-		creditsUsed, err = strconv.ParseInt(creditsUsedStr, 10, 0)
-		if err != nil {
-			c.logger.Err(err).Str("val", creditsUsedStr).Msg("str to int")
-
-			return creditsLeft, 0, fmt.Errorf("str to int: %w", err)
-		}
-	}
-
-	return creditsLeft, creditsUsed, nil
-}
-
-func (c *HTTPCli) logRequest(
-	req *fasthttp.Request,
-	resp *fasthttp.Response,
-	duration time.Duration,
-	err error,
-) {
+// logRequest omits the query string and headers because they carry the API key.
+func (c *HTTPCli) logRequest(req *fasthttp.Request, statusCode int, duration time.Duration, err error) {
 	var event *zerolog.Event
 
-	if err == nil {
-		event = c.logger.Debug() // nolint: zerologlint
-	} else {
+	switch {
+	case err != nil:
 		event = c.logger.Err(err) // nolint: zerologlint
+	case !isHTTPSuccess(statusCode):
+		event = c.logger.Error() // nolint: zerologlint
+	default:
+		event = c.logger.Debug() // nolint: zerologlint
 	}
 
 	event.
-		Str("request headers", req.Header.String()).
-		Int("response code", resp.StatusCode()).
+		Bytes("method", req.Header.Method()).
+		Bytes("host", req.URI().Host()).
+		Bytes("path", req.URI().Path()).
+		Int("response code", statusCode).
 		Dur("duration", duration).
 		Msg("request")
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/guregu/null/v6"
 	"github.com/rs/zerolog"
+	"github.com/soulgarden/twelvedata/dictionary"
 	"github.com/soulgarden/twelvedata/request"
 	"github.com/soulgarden/twelvedata/response"
 	"github.com/valyala/fasthttp"
@@ -51,101 +52,38 @@ func TestErrImplError_Error(t *testing.T) {
 }
 
 func TestHTTPCli_getCredits(t *testing.T) {
-	type fields struct {
-		transport *fasthttp.Client
-		cfg       *Conf
-		logger    *zerolog.Logger
-	}
-
-	type args struct {
-		resp *fasthttp.Response
-	}
-
+	const invalidCount = "invalid"
 	tests := []struct {
-		name            string
-		fields          fields
-		args            args
-		wantCreditsLeft int64
-		wantCreditsUsed int64
-		wantErr         bool
+		name string
+		left string
+		used string
+		want response.CreditCounts
 	}{
-		{
-			name: "valid credits headers",
-			fields: fields{
-				transport: &fasthttp.Client{},
-				cfg:       &Conf{},
-				logger:    &zerolog.Logger{},
-			},
-			args: args{
-				resp: func() *fasthttp.Response {
-					resp := fasthttp.AcquireResponse()
-					resp.Header.Set("Api-credits-left", "500")
-					resp.Header.Set("Api-credits-used", "10")
-
-					return resp
-				}(),
-			},
-			wantCreditsLeft: 500,
-			wantCreditsUsed: 10,
-			wantErr:         false,
-		},
-		{
-			name: "invalid credits left header",
-			fields: fields{
-				transport: &fasthttp.Client{},
-				cfg:       &Conf{},
-				logger:    &zerolog.Logger{},
-			},
-			args: args{
-				resp: func() *fasthttp.Response {
-					resp := fasthttp.AcquireResponse()
-					resp.Header.Set("Api-credits-left", "invalid")
-					resp.Header.Set("Api-credits-used", "5")
-
-					return resp
-				}(),
-			},
-			wantCreditsLeft: 0,
-			wantCreditsUsed: 0,
-			wantErr:         true,
-		},
-		{
-			name: "missing headers",
-			fields: fields{
-				transport: &fasthttp.Client{},
-				cfg:       &Conf{},
-				logger:    &zerolog.Logger{},
-			},
-			args: args{
-				resp: fasthttp.AcquireResponse(),
-			},
-			wantCreditsLeft: 0,
-			wantCreditsUsed: 0,
-			wantErr:         false,
-		},
+		{name: "both present", left: "500", used: "10", want: response.CreditCounts{Left: null.IntFrom(500), Used: null.IntFrom(10)}},
+		{name: "explicit zero", left: "0", used: "0", want: response.CreditCounts{Left: null.IntFrom(0), Used: null.IntFrom(0)}},
+		{name: "missing headers"},
+		{name: "missing left", used: "0", want: response.CreditCounts{Used: null.IntFrom(0)}},
+		{name: "invalid left", left: invalidCount, used: "5", want: response.CreditCounts{Used: null.IntFrom(5)}},
+		{name: "invalid used", left: "20", used: invalidCount, want: response.CreditCounts{Left: null.IntFrom(20)}},
 	}
-
+	logger := zerolog.Nop()
+	client := &HTTPCli{logger: &logger}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := &HTTPCli{
-				transport: tt.fields.transport,
-				cfg:       tt.fields.cfg,
-				logger:    tt.fields.logger,
+			resp := fasthttp.AcquireResponse()
+			defer fasthttp.ReleaseResponse(resp)
+			if tt.left != "" {
+				resp.Header.Set(dictionary.APICreditsLeft, tt.left)
 			}
-
-			gotCreditsLeft, gotCreditsUsed, err := c.getCredits(tt.args.resp)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("getCredits() error = %v, wantErr %v", err, tt.wantErr)
-
-				return
+			if tt.used != "" {
+				resp.Header.Set(dictionary.APICreditsUsed, tt.used)
 			}
-
-			if gotCreditsLeft != tt.wantCreditsLeft {
-				t.Errorf("getCredits() gotCreditsLeft = %v, want %v", gotCreditsLeft, tt.wantCreditsLeft)
+			credits := client.getCredits(resp)
+			if got := response.GetCreditCounts(credits); got != tt.want {
+				t.Fatalf("GetCreditCounts() = %+v, want %+v", got, tt.want)
 			}
-
-			if gotCreditsUsed != tt.wantCreditsUsed {
-				t.Errorf("getCredits() gotCreditsUsed = %v, want %v", gotCreditsUsed, tt.wantCreditsUsed)
+			if credits.GetCreditsLeft() != tt.want.Left.ValueOrZero() || credits.GetCreditsUsed() != tt.want.Used.ValueOrZero() {
+				t.Fatal("legacy credit getters returned unexpected counts")
 			}
 		})
 	}
@@ -438,7 +376,7 @@ func TestHTTPCli_makeRequest_TimeoutRetry(t *testing.T) {
 			resp := fasthttp.AcquireResponse()
 			defer fasthttp.ReleaseResponse(resp)
 
-			gotCreditsLeft, gotCreditsUsed, err := c.makeRequest(server.URL+"/test", resp)
+			credits, err := c.makeRequest(server.URL+"/test", resp)
 
 			if tt.wantErr == "" {
 				if err != nil {
@@ -456,12 +394,12 @@ func TestHTTPCli_makeRequest_TimeoutRetry(t *testing.T) {
 				}
 			}
 
-			if gotCreditsLeft != tt.wantCreditsLeft {
-				t.Errorf("makeRequest() gotCreditsLeft = %v, want %v", gotCreditsLeft, tt.wantCreditsLeft)
+			var want response.CreditCounts
+			if tt.wantErr == "" {
+				want = response.CreditCounts{Left: null.IntFrom(tt.wantCreditsLeft), Used: null.IntFrom(tt.wantCreditsUsed)}
 			}
-
-			if gotCreditsUsed != tt.wantCreditsUsed {
-				t.Errorf("makeRequest() gotCreditsUsed = %v, want %v", gotCreditsUsed, tt.wantCreditsUsed)
+			if got := response.GetCreditCounts(credits); got != want {
+				t.Errorf("makeRequest() credits = %+v, want %+v", got, want)
 			}
 
 			// Verify that retry was attempted for dial timeout errors only

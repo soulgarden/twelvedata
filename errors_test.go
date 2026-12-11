@@ -339,7 +339,7 @@ func TestWebSocketErrors(t *testing.T) {
 }
 
 func TestErrorContextAndURL(t *testing.T) {
-	testURL := "https://api.twelvedata.com/stocks?apikey=test"
+	testURL := "https://api.twelvedata.com/diagnostics"
 
 	tests := []struct {
 		name        string
@@ -349,7 +349,7 @@ func TestErrorContextAndURL(t *testing.T) {
 	}{
 		{
 			name:        "http error with url context",
-			err:         NewHTTPError(http.StatusBadRequest, []byte("test"), testURL, nil, nil),
+			err:         NewHTTPError(http.StatusBadRequest, []byte("test"), testURL+"?apikey=synthetic-url-key", nil, nil),
 			expectsURL:  true,
 			expectedURL: testURL,
 		},

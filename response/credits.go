@@ -1,6 +1,9 @@
 package response
 
+import "github.com/guregu/null/v6"
+
 // Credits represents the interface for handling API credit information.
+// Use GetCreditCounts to distinguish missing values from zero.
 type Credits interface {
 	GetCreditsLeft() int64
 	GetCreditsUsed() int64
@@ -38,3 +41,42 @@ func (c *CreditsImpl) GetCreditsLeft() int64 {
 func (c *CreditsImpl) GetCreditsUsed() int64 {
 	return c.CreditsUsed
 }
+
+// CreditCounts holds the credits left and used, with Valid set for each available count.
+type CreditCounts struct {
+	Left null.Int
+	Used null.Int
+}
+
+// GetCreditCounts returns the credit counts with their presence information.
+func GetCreditCounts(credits Credits) CreditCounts {
+	switch c := credits.(type) {
+	case nil:
+		return CreditCounts{}
+	case *CreditCounts:
+		if c == nil {
+			return CreditCounts{}
+		}
+		return *c
+	case *CreditsImpl:
+		if c == nil {
+			return CreditCounts{}
+		}
+	}
+	return CreditCounts{
+		Left: null.IntFrom(credits.GetCreditsLeft()),
+		Used: null.IntFrom(credits.GetCreditsUsed()),
+	}
+}
+
+// GetCreditsLeft returns the number of credits remaining, or zero if unavailable.
+func (c *CreditCounts) GetCreditsLeft() int64 { return c.Left.ValueOrZero() }
+
+// GetCreditsUsed returns the number of credits used, or zero if unavailable.
+func (c *CreditCounts) GetCreditsUsed() int64 { return c.Used.ValueOrZero() }
+
+// SetCreditsLeft sets the number of credits remaining.
+func (c *CreditCounts) SetCreditsLeft(value int64) { c.Left = null.IntFrom(value) }
+
+// SetCreditsUsed sets the number of credits used.
+func (c *CreditCounts) SetCreditsUsed(value int64) { c.Used = null.IntFrom(value) }

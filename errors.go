@@ -1,9 +1,11 @@
 package twelvedata
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 
 	"github.com/soulgarden/twelvedata/dictionary"
@@ -20,6 +22,13 @@ type HTTPError struct {
 }
 
 func (e HTTPError) Error() string {
+	// Preserve the message historically returned for an API error inside a successful HTTP response.
+	if isHTTPSuccess(e.StatusCode) {
+		var apiError *response.Error
+		if errors.As(e.Cause, &apiError) && apiError != nil {
+			return "error received: " + e.Message
+		}
+	}
 	if e.URL != "" {
 		return fmt.Sprintf("HTTP %d %s (URL: %s)", e.StatusCode, e.Message, e.URL)
 	}
@@ -32,30 +41,33 @@ func (e HTTPError) Unwrap() error {
 	return e.Cause
 }
 
-// IsHTTPError checks if an error is an HTTPError or any of its subtypes.
-func IsHTTPError(err error) bool {
-	// Check for direct HTTPError
-	var httpErr *HTTPError
-	if errors.As(err, &httpErr) {
-		return true
+func (e HTTPError) httpDetails() HTTPError {
+	return e
+}
+
+type httpErrorCarrier interface {
+	httpDetails() HTTPError
+}
+
+// GetHTTPError returns the HTTP details of an error, including errors wrapped by
+// a domain error or a failed WebSocket handshake. For a JSON API error, use
+// errors.As with *response.Error to read the API error code and message.
+func GetHTTPError(err error) (HTTPError, bool) {
+	var carrier httpErrorCarrier
+	if !errors.As(err, &carrier) {
+		return HTTPError{}, false
 	}
+	value := reflect.ValueOf(carrier)
+	if value.Kind() == reflect.Pointer && value.IsNil() {
+		return HTTPError{}, false
+	}
+	return carrier.httpDetails(), true
+}
 
-	// Check for specific HTTP error types
-	var badReqErr *BadRequestError
-
-	var unauthorizedErr *UnauthorizedError
-
-	var notFoundErr *NotFoundError
-
-	var rateLimitErr *TooManyRequestsError
-
-	var serverErr *InternalServerError
-
-	return errors.As(err, &badReqErr) ||
-		errors.As(err, &unauthorizedErr) ||
-		errors.As(err, &notFoundErr) ||
-		errors.As(err, &rateLimitErr) ||
-		errors.As(err, &serverErr)
+// IsHTTPError checks if an error is an HTTPError or one of its subtypes.
+func IsHTTPError(err error) bool {
+	var carrier httpErrorCarrier
+	return errors.As(err, &carrier)
 }
 
 // BadRequestError represents 400 Bad Request errors.
@@ -233,17 +245,27 @@ func (e WSSubscriptionError) Unwrap() error {
 	return e.Cause
 }
 
-// NewHTTPError creates appropriate typed error based on HTTP status code.
-func NewHTTPError(statusCode int, body []byte, url string, apiError *response.Error, cause error) error {
+// NewHTTPError creates a typed HTTP error with a copy of the response body.
+func NewHTTPError(statusCode int, body []byte, uri string, apiError *response.Error, cause error) error {
+	if apiError != nil {
+		if cause == nil {
+			cause = apiError
+		} else {
+			cause = errors.Join(cause, apiError)
+		}
+	}
 	baseError := HTTPError{
 		StatusCode: statusCode,
-		Body:       body,
-		URL:        url,
+		Body:       bytes.Clone(body),
+		URL:        uri,
 		Message:    http.StatusText(statusCode),
 		Cause:      cause,
 	}
+	return typedHTTPError(baseError, apiError)
+}
 
-	switch statusCode {
+func typedHTTPError(baseError HTTPError, apiError *response.Error) error {
+	switch baseError.StatusCode {
 	case http.StatusBadRequest:
 		return &BadRequestError{
 			HTTPError: baseError,
@@ -476,7 +498,11 @@ func IsDomainError(err error) bool {
 // API error message parsing functions
 
 // ParseDomainError analyzes an API error response and converts it to a domain-specific error.
-func ParseDomainError(apiError *response.Error, _ int, _ string) error {
+func ParseDomainError(apiError *response.Error, statusCode int, url string) error {
+	return WrapWithDomainError(nil, apiError, statusCode, url)
+}
+
+func classifyDomainError(apiError *response.Error, cause error) error {
 	if apiError == nil || apiError.Message == "" {
 		return nil
 	}
@@ -491,7 +517,7 @@ func ParseDomainError(apiError *response.Error, _ int, _ string) error {
 		return &SymbolNotFoundError{
 			Symbol:  symbol,
 			Message: apiError.Message,
-			Cause:   fmt.Errorf("API returned symbol not found: %s", apiError.Message),
+			Cause:   cause,
 		}
 	}
 
@@ -502,7 +528,7 @@ func ParseDomainError(apiError *response.Error, _ int, _ string) error {
 		return &PlanLimitationError{
 			Feature: feature,
 			Message: apiError.Message,
-			Cause:   fmt.Errorf("API returned plan limitation: %s", apiError.Message),
+			Cause:   cause,
 		}
 	}
 
@@ -513,7 +539,7 @@ func ParseDomainError(apiError *response.Error, _ int, _ string) error {
 		return &PlanLimitationError{
 			Feature: feature,
 			Message: apiError.Message,
-			Cause:   fmt.Errorf("API returned plan limitation: %s", apiError.Message),
+			Cause:   cause,
 		}
 	}
 
@@ -522,7 +548,7 @@ func ParseDomainError(apiError *response.Error, _ int, _ string) error {
 		return &PlanLimitationError{
 			Feature: "demo API key",
 			Message: apiError.Message,
-			Cause:   fmt.Errorf("API returned demo key limitation: %s", apiError.Message),
+			Cause:   cause,
 		}
 	}
 
@@ -530,7 +556,7 @@ func ParseDomainError(apiError *response.Error, _ int, _ string) error {
 	if strings.Contains(message, strings.ToLower(dictionary.InsufficientCreditsMsg)) {
 		return &InsufficientCreditsError{
 			Message: apiError.Message,
-			Cause:   fmt.Errorf("API returned insufficient credits: %s", apiError.Message),
+			Cause:   cause,
 		}
 	}
 
@@ -538,7 +564,7 @@ func ParseDomainError(apiError *response.Error, _ int, _ string) error {
 	if strings.Contains(message, "you have run out of api credits") {
 		return &InsufficientCreditsError{
 			Message: apiError.Message,
-			Cause:   fmt.Errorf("API returned daily credit limit exhausted: %s", apiError.Message),
+			Cause:   cause,
 		}
 	}
 
@@ -547,7 +573,7 @@ func ParseDomainError(apiError *response.Error, _ int, _ string) error {
 		return &APIKeyError{
 			Type:    "invalid",
 			Message: apiError.Message,
-			Cause:   fmt.Errorf("API returned invalid key: %s", apiError.Message),
+			Cause:   cause,
 		}
 	}
 
@@ -555,7 +581,7 @@ func ParseDomainError(apiError *response.Error, _ int, _ string) error {
 		return &APIKeyError{
 			Type:    "required",
 			Message: apiError.Message,
-			Cause:   fmt.Errorf("API returned key required: %s", apiError.Message),
+			Cause:   cause,
 		}
 	}
 
@@ -619,7 +645,19 @@ func extractFeatureFromExclusiveMessage(message string) string {
 
 // WrapWithDomainError wraps an existing error with domain-specific error if applicable.
 func WrapWithDomainError(err error, apiError *response.Error, statusCode int, url string) error {
-	if domainErr := ParseDomainError(apiError, statusCode, url); domainErr != nil {
+	if apiError == nil || apiError.Message == "" {
+		return err
+	}
+	cause := err
+	if _, ok := GetHTTPError(cause); statusCode > 0 && !ok {
+		cause = NewHTTPError(statusCode, nil, url, apiError, cause)
+	} else {
+		var wireError *response.Error
+		if !errors.As(cause, &wireError) {
+			cause = errors.Join(cause, apiError)
+		}
+	}
+	if domainErr := classifyDomainError(apiError, cause); domainErr != nil {
 		return domainErr
 	}
 

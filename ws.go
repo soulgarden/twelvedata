@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"net/url"
 	"strings"
 	"sync"
@@ -56,14 +58,13 @@ func NewWS(cfg *Conf, logger *zerolog.Logger, dialer *websocket.Dialer) *WS {
 	if dialer == nil {
 		dialer = websocket.DefaultDialer
 	}
-
 	//nolint: varnamelen
 	ws := &WS{
 		url: &url.URL{
 			Scheme:   "wss",
 			Host:     cfg.BaseWSURL,
 			Path:     cfg.WebSocket.PriceURL,
-			RawQuery: "apikey=" + cfg.APIKey,
+			RawQuery: url.Values{"apikey": {cfg.APIKey}}.Encode(),
 		},
 		dialer: dialer,
 		logger: logger,
@@ -91,14 +92,15 @@ func (ws *WS) Connect(ctx context.Context) error {
 	}
 
 	conn, resp, err := ws.dialer.DialContext(ctx, ws.url.String(), nil)
+	if resp != nil && resp.Body != nil {
+		defer func() {
+			if closeErr := resp.Body.Close(); closeErr != nil {
+				ws.logger.Warn().Err(closeErr).Msg("failed to close response body")
+			}
+		}()
+	}
 	if err != nil {
-		ws.logger.Err(err).Str("url", ws.url.String()).Msg("dial")
-
-		return &WSConnectionError{
-			URL:     ws.url.String(),
-			Message: "Failed to establish WebSocket connection",
-			Cause:   err,
-		}
+		return ws.handshakeError(resp, err)
 	}
 
 	ws.conn = conn
@@ -112,12 +114,6 @@ func (ws *WS) Connect(ctx context.Context) error {
 	ws.cancel = cancel
 	ws.g, ws.ctx = errgroup.WithContext(ctx)
 
-	defer func() {
-		if err := resp.Body.Close(); err != nil {
-			ws.logger.Warn().Err(err).Msg("failed to close response body")
-		}
-	}()
-
 	// Start goroutines with errgroup
 	ws.g.Go(func() error {
 		return ws.messageReader()
@@ -128,6 +124,29 @@ func (ws *WS) Connect(ctx context.Context) error {
 	})
 
 	return nil
+}
+
+func (ws *WS) handshakeError(resp *http.Response, err error) error {
+	uri := ws.url.String()
+	cause := err
+	logged := err
+	// A URL parse error quotes the URL, which carries the API key.
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		logged = urlErr.Err
+	}
+	diagnostic := ws.logger.Err(logged).Str("host", ws.url.Host).Str("path", ws.url.Path)
+	if resp != nil {
+		body, _ := io.ReadAll(resp.Body)
+		cause = NewHTTPError(resp.StatusCode, body, uri, nil, err)
+		diagnostic = diagnostic.Int("response code", resp.StatusCode)
+	}
+	diagnostic.Msg("WebSocket dial failed")
+	return &WSConnectionError{
+		URL:     uri,
+		Message: "Failed to establish WebSocket connection",
+		Cause:   cause,
+	}
 }
 
 // Subscribe subscribes to price events for the specified symbols.
@@ -197,8 +216,8 @@ func (ws *WS) Close() error {
 		select {
 		case err := <-done:
 			if err != nil && !errors.Is(err, context.Canceled) {
-				ws.logger.Err(err).Msg("goroutine error during graceful shutdown")
 				closeErr = err
+				ws.logger.Err(err).Msg("goroutine error during graceful shutdown")
 			}
 		case <-time.After(2 * time.Second):
 			// Timeout reached, force shutdown
@@ -342,8 +361,8 @@ func (ws *WS) messageReader() error {
 			func() {
 				defer func() {
 					if r := recover(); r != nil {
-						ws.logger.Debug().Interface("panic", r).Msg("messageReader: recovered from read panic")
 						err = fmt.Errorf("websocket read panic: %v", r)
+						ws.logger.Debug().Interface("panic", r).Msg("messageReader: recovered from read panic")
 					}
 				}()
 				_, message, err = conn.ReadMessage()

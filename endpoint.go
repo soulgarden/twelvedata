@@ -170,11 +170,6 @@ func (endpoint Endpoint[Request, Response, Credits, ErrorResponse]) Call(req Req
 
 	defer fasthttp.ReleaseResponse(httpResp)
 
-	var (
-		creditsLeft, creditsUsed int64
-		innerErr                 error
-	)
-
 	values, innerErr := buildQueryParams(req)
 	if innerErr != nil {
 		return resp, creds, NewError[Error](fmt.Errorf("build query params: %w", innerErr), nil)
@@ -204,7 +199,7 @@ func (endpoint Endpoint[Request, Response, Credits, ErrorResponse]) Call(req Req
 
 	headers := buildHeaders(req, contentType)
 
-	if creditsLeft, creditsUsed, innerErr = endpoint.httpCli.doRequest(method, uri.String(), headers, body, httpResp); innerErr != nil {
+	if creds, innerErr = endpoint.httpCli.doRequest(method, uri.String(), headers, body, httpResp); innerErr != nil {
 		// Check if it's a network or timeout error
 		if isTimeoutError(innerErr) {
 			return resp, creds, NewError[Error](&TimeoutError{Message: innerErr.Error()}, nil)
@@ -217,46 +212,10 @@ func (endpoint Endpoint[Request, Response, Credits, ErrorResponse]) Call(req Req
 		return resp, creds, NewError[Error](innerErr, nil)
 	}
 
-	creds = &response.CreditsImpl{}
-
-	creds.SetCreditsLeft(creditsLeft)
-	creds.SetCreditsUsed(creditsUsed)
-
-	// Handle HTTP status code errors first
 	statusCode := httpResp.StatusCode()
-	if statusCode >= 400 {
-		var apiError response.Error
-
-		var parsedAPIError *response.Error
-
-		// Try to parse API error from response body
-		if innerErr := json.Unmarshal(httpResp.Body(), &apiError); innerErr == nil && apiError.Status == "error" {
-			parsedAPIError = &apiError
-		}
-
-		// Check for domain-specific errors first
-		if parsedAPIError != nil {
-			if domainErr := ParseDomainError(parsedAPIError, statusCode, uri.String()); domainErr != nil {
-				return resp, creds, NewError[Error](domainErr, nil)
-			}
-		}
-
-		// Fall back to HTTP error types
-		typedErr := NewHTTPError(statusCode, httpResp.Body(), uri.String(), parsedAPIError, nil)
-
-		return resp, creds, NewError[Error](typedErr, nil)
-	}
-
-	var respErr response.Error
-
-	if innerErr := json.Unmarshal(httpResp.Body(), &respErr); innerErr == nil && respErr.Status == "error" {
-		// Check for domain-specific errors in 200 OK responses with error status
-		if domainErr := ParseDomainError(&respErr, statusCode, uri.String()); domainErr != nil {
-			return resp, creds, NewError[Error](domainErr, nil)
-		}
-
-		// Fall back to generic error
-		return resp, creds, NewError[Error](fmt.Errorf("error received: %s", respErr.Error()), respErr)
+	apiError := parseAPIError(httpResp.Body())
+	if !isHTTPSuccess(statusCode) || apiError != nil {
+		return resp, creds, NewError[Error](newResponseError(statusCode, httpResp.Body(), uri.String(), apiError), nil)
 	}
 
 	if innerErr := json.Unmarshal(httpResp.Body(), &resp); innerErr != nil {
@@ -264,6 +223,35 @@ func (endpoint Endpoint[Request, Response, Credits, ErrorResponse]) Call(req Req
 	}
 
 	return resp, creds, err
+}
+
+func isHTTPSuccess(statusCode int) bool {
+	return statusCode >= http.StatusOK && statusCode < http.StatusMultipleChoices
+}
+
+func parseAPIError(body []byte) *response.Error {
+	var wire struct {
+		Status  string          `json:"status"`
+		Code    json.RawMessage `json:"code"`
+		Message json.RawMessage `json:"message"`
+	}
+	if err := json.Unmarshal(body, &wire); err != nil || wire.Status != "error" {
+		return nil
+	}
+
+	// A new code or message representation should not turn an error into a success.
+	apiError := &response.Error{Status: wire.Status}
+	_ = json.Unmarshal(wire.Code, &apiError.Code)
+	_ = json.Unmarshal(wire.Message, &apiError.Message)
+	return apiError
+}
+
+func newResponseError(statusCode int, body []byte, uri string, apiError *response.Error) error {
+	httpErr := NewHTTPError(statusCode, body, uri, apiError, nil)
+	if domainErr := classifyDomainError(apiError, httpErr); domainErr != nil {
+		return domainErr
+	}
+	return httpErr
 }
 
 // NewError creates a new generic error wrapper.
